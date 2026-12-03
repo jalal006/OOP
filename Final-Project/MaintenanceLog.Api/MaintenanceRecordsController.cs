@@ -18,10 +18,23 @@ public class MaintenanceRecordsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<MaintenanceRecord>>> List(
         [FromQuery, StringLength(MaintenanceInput.EquipmentNameLimit)] string? search,
+        [FromQuery] bool includeDeleted,
         CancellationToken cancellationToken)
     {
-        var records = await repository.ListAsync(search, cancellationToken);
-        return Ok(records);
+        var records = await repository.ListAsync(search, includeDeleted, cancellationToken);
+        var result = new List<object>();
+        foreach (MaintenanceRecord record in records)
+        {
+            if (record.IsDeleted)
+            {
+                result.Add(new { record.Id, record.IsDeleted });
+            }
+            else
+            {
+                result.Add(record);
+            }
+        }
+        return Ok(result);
     }
 
     [HttpGet("{id:int}")]

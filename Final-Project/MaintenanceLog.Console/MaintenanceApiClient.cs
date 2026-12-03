@@ -23,7 +23,7 @@ internal class MaintenanceApiClient
 
     public async Task<IReadOnlyList<MaintenanceRecord>> ListAsync(string? search)
     {
-        string path = RecordsPath;
+        string path = $"{RecordsPath}?includeDeleted=true";
         if (!string.IsNullOrEmpty(search))
         {
             path = $"{RecordsPath}?search={Uri.EscapeDataString(search)}";

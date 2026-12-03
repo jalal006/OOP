@@ -104,10 +104,17 @@ internal class MaintenanceMenu
             Console.WriteLine("No records found.");
         }
 
-        foreach (MaintenanceRecord record in records)
+        foreach (MaintenanceRecord record in records.OrderBy(record => record.Id))
         {
-            Console.WriteLine($"{record.Id,4}  {record.ReportedDate:yyyy-MM-dd}  "
-                + $"[{StatusLabel(record.Status)}]  {record.EquipmentName}");
+            if (record.IsDeleted)
+            {
+                Console.WriteLine($"{record.Id,4}  [DELETED]");
+            }
+            else
+            {
+                Console.WriteLine($"{record.Id,4}  {record.ReportedDate:yyyy-MM-dd}  "
+                    + $"[{StatusLabel(record.Status)}]  {record.EquipmentName}");
+            }
         }
 
         Console.WriteLine("[S] Search  [A] Show all  [N] New  [E] Edit  [D] Delete  [Q] Quit");
@@ -127,6 +134,11 @@ internal class MaintenanceMenu
             if (item.Id != id)
             {
                 continue;
+            }
+            if (item.IsDeleted)
+            {
+                Console.WriteLine("That report was deleted.");
+                return false;
             }
 
             MaintenanceRecord? record = await api.GetAsync(id);

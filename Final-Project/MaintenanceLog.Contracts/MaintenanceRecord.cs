@@ -7,4 +7,5 @@ public class MaintenanceRecord
     public string IssueDescription { get; set; } = "";
     public DateOnly ReportedDate { get; set; }
     public MaintenanceStatus Status { get; set; }
+    public bool IsDeleted { get; set; }
 }
