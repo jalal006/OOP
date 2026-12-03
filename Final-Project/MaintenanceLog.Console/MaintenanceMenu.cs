@@ -48,8 +48,10 @@ internal class MaintenanceMenu
                         recordsChanged = await ShowNewDetailsAsync();
                         break;
                     case "E":
-                        string recordId = Read("Enter the ID of the record to edit: ");
-                        recordsChanged = await OpenRecordAsync(recordId, records, edit: true);
+                    case "D":
+                        string action = choice == "E" ? "edit" : "mark as deleted";
+                        string recordId = Read($"Enter the ID of the record to {action}: ");
+                        recordsChanged = await OpenRecordAsync(recordId, records, choice);
                         break;
                     default:
                         recordsChanged = await OpenRecordAsync(choice, records);
@@ -108,10 +110,10 @@ internal class MaintenanceMenu
                 + $"[{StatusLabel(record.Status)}]  {record.EquipmentName}");
         }
 
-        Console.WriteLine("[S] Search  [A] Show all  [N] New  [E] Edit  [Q] Quit");
+        Console.WriteLine("[S] Search  [A] Show all  [N] New  [E] Edit  [D] Delete  [Q] Quit");
     }
 
-    private async Task<bool> OpenRecordAsync(string choice, IReadOnlyList<MaintenanceRecord> records, bool edit = false)
+    private async Task<bool> OpenRecordAsync(string choice, IReadOnlyList<MaintenanceRecord> records, string? action = null)
     {
         const string invalidChoice = "Choose a menu option or an ID from the list.";
         if (!int.TryParse(choice, out int id))
@@ -133,7 +135,21 @@ internal class MaintenanceMenu
                 return false;
             }
 
-            return await ShowDetailsAsync(record, edit);
+            if (action == "D")
+            {
+                var input = new MaintenanceInput
+                {
+                    EquipmentName = record.EquipmentName,
+                    IssueDescription = record.IssueDescription,
+                    ReportedDate = record.ReportedDate,
+                    Status = MaintenanceStatus.Deleted
+                };
+                await api.UpdateAsync(record.Id, input);
+                Console.WriteLine("Report marked as deleted.");
+                return true;
+            }
+
+            return await ShowDetailsAsync(record, action == "E");
         }
 
         Console.WriteLine(invalidChoice);

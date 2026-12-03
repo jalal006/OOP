@@ -24,7 +24,7 @@ dotnet run --project MaintenanceLog.Console
 
 ## Controls
 
-- **Home** — Enter a record ID to open Details, or press **E** and enter the ID to edit. Press **S** to search, **A** to show the full Home list, **N** to add a record, or **Q** to quit.
+- **Home** — Enter a record ID to open Details. Press **E** and enter an ID to edit, or press **D** and enter an ID to set its status to Deleted. Press **S** to search, **A** to show the full Home list, **N** to add a record, or **Q** to quit.
 - **Details** — Press **E** to edit an existing record or **B** to go back. In empty Details, press **N** to enter a new record. Home refreshes after a change.
 - **Deleted status** — When editing, choose **4** to set the status to Deleted. This keeps the report and its ID in the database and hides it from Home and search. New reports start as Open, In Progress, or Resolved.
 
