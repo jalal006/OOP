@@ -14,7 +14,7 @@ dotnet run --project MaintenanceLog.Api
 
 The API listens on `http://localhost:5086` and creates the local database with three sample records on first run.
 
-For a configured SQL Server connection, run `database/02-create-maintenance-records.sql` in the assigned database. The script also adds the deleted flag to an existing table while keeping its records.
+For a configured SQL Server connection, run `database/02-create-maintenance-records.sql` in the assigned database. Run it again when upgrading from the old deleted flag. It converts flagged reports to the Deleted status and keeps their original IDs. LocalDB runs this script at startup.
 
 In a second terminal in `Final-Project`, start the console app:
 
@@ -24,9 +24,9 @@ dotnet run --project MaintenanceLog.Console
 
 ## Controls
 
-- **Home** — Enter a record ID to open Details, or press **E** to edit or **D** to delete and then enter the ID. Press **S** to search, **A** to show all records, **N** to add a record, or **Q** to quit. Deleting a report requires confirmation.
-- **Details** — Press **E** to edit an existing record, **D** to delete it, or **B** to go back. In empty Details, press **N** to enter a new record. Home refreshes after each change.
-- **Deleted reports** — Home shows their original ID followed by `[DELETED]`. New reports get fresh IDs from SQL Server. Search only shows active reports.
+- **Home** — Enter a record ID to open Details, or press **E** and enter the ID to edit. Press **S** to search, **A** to show the full Home list, **N** to add a record, or **Q** to quit.
+- **Details** — Press **E** to edit an existing record or **B** to go back. In empty Details, press **N** to enter a new record. Home refreshes after a change.
+- **Deleted status** — When editing, choose **4** to set the status to Deleted. This keeps the report and its ID in the database and hides it from Home and search. New reports start as Open, In Progress, or Resolved.
 
 ## Project structure
 

@@ -13,19 +13,19 @@ public class SqlMaintenanceRepository : IMaintenanceRepository
         this.connectionString = connectionString;
     }
 
-    public async Task<IReadOnlyList<MaintenanceRecord>> ListAsync(string? search, bool includeDeleted, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<MaintenanceRecord>> ListAsync(string? search, CancellationToken cancellationToken)
     {
         const string sql = """
-            SELECT Id, EquipmentName, IssueDescription, ReportedDate, Status, IsDeleted
+            SELECT Id, EquipmentName, IssueDescription, ReportedDate, Status
             FROM dbo.MaintenanceRecords
-            WHERE (IsDeleted = 0 AND (@search IS NULL OR CHARINDEX(@search, EquipmentName COLLATE Latin1_General_100_CI_AS_SC) > 0))
-               OR (IsDeleted = 1 AND @includeDeleted = 1 AND @search IS NULL)
+            WHERE Status <> @deletedStatus
+                AND (@search IS NULL OR CHARINDEX(@search, EquipmentName COLLATE Latin1_General_100_CI_AS_SC) > 0)
             ORDER BY ReportedDate DESC, Id DESC;
             """;
 
         await using var connection = new SqlConnection(connectionString);
         await using var command = new SqlCommand(sql, connection);
-        command.Parameters.Add("@includeDeleted", SqlDbType.Bit).Value = includeDeleted;
+        command.Parameters.Add("@deletedStatus", SqlDbType.TinyInt).Value = (byte)MaintenanceStatus.Deleted;
         SqlParameter searchParameter = command.Parameters.Add("@search", SqlDbType.NVarChar, MaintenanceInput.EquipmentNameLimit);
         searchParameter.Value = DBNull.Value;
         if (!string.IsNullOrWhiteSpace(search))
@@ -38,14 +38,7 @@ public class SqlMaintenanceRepository : IMaintenanceRepository
         var records = new List<MaintenanceRecord>();
         while (await reader.ReadAsync(cancellationToken))
         {
-            if (reader.GetBoolean(5))
-            {
-                records.Add(new MaintenanceRecord { Id = reader.GetInt32(0), IsDeleted = true });
-            }
-            else
-            {
-                records.Add(ReadRecord(reader));
-            }
+            records.Add(ReadRecord(reader));
         }
         return records;
     }
@@ -55,7 +48,7 @@ public class SqlMaintenanceRepository : IMaintenanceRepository
         const string sql = """
             SELECT Id, EquipmentName, IssueDescription, ReportedDate, Status
             FROM dbo.MaintenanceRecords
-            WHERE Id = @id AND IsDeleted = 0;
+            WHERE Id = @id;
             """;
 
         await using var connection = new SqlConnection(connectionString);
@@ -99,28 +92,13 @@ public class SqlMaintenanceRepository : IMaintenanceRepository
                 IssueDescription = @issueDescription,
                 ReportedDate = @reportedDate,
                 Status = @status
-            WHERE Id = @id AND IsDeleted = 0;
+            WHERE Id = @id;
             """;
 
         await using var connection = new SqlConnection(connectionString);
         await using var command = new SqlCommand(sql, connection);
         command.Parameters.Add("@id", SqlDbType.Int).Value = record.Id;
         AddRecordParameters(command, record);
-        await connection.OpenAsync(cancellationToken);
-        return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
-    }
-
-    public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken)
-    {
-        const string sql = """
-            UPDATE dbo.MaintenanceRecords
-            SET IsDeleted = 1
-            WHERE Id = @id AND IsDeleted = 0;
-            """;
-
-        await using var connection = new SqlConnection(connectionString);
-        await using var command = new SqlCommand(sql, connection);
-        command.Parameters.Add("@id", SqlDbType.Int).Value = id;
         await connection.OpenAsync(cancellationToken);
         return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
     }

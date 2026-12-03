@@ -48,10 +48,8 @@ internal class MaintenanceMenu
                         recordsChanged = await ShowNewDetailsAsync();
                         break;
                     case "E":
-                    case "D":
-                        string action = choice == "E" ? "edit" : "delete";
-                        string recordId = Read($"Enter the ID of the record to {action}: ");
-                        recordsChanged = await OpenRecordAsync(recordId, records, choice);
+                        string recordId = Read("Enter the ID of the record to edit: ");
+                        recordsChanged = await OpenRecordAsync(recordId, records, edit: true);
                         break;
                     default:
                         recordsChanged = await OpenRecordAsync(choice, records);
@@ -106,21 +104,14 @@ internal class MaintenanceMenu
 
         foreach (MaintenanceRecord record in records.OrderBy(record => record.Id))
         {
-            if (record.IsDeleted)
-            {
-                Console.WriteLine($"{record.Id,4}  [DELETED]");
-            }
-            else
-            {
-                Console.WriteLine($"{record.Id,4}  {record.ReportedDate:yyyy-MM-dd}  "
-                    + $"[{StatusLabel(record.Status)}]  {record.EquipmentName}");
-            }
+            Console.WriteLine($"{record.Id,4}  {record.ReportedDate:yyyy-MM-dd}  "
+                + $"[{StatusLabel(record.Status)}]  {record.EquipmentName}");
         }
 
-        Console.WriteLine("[S] Search  [A] Show all  [N] New  [E] Edit  [D] Delete  [Q] Quit");
+        Console.WriteLine("[S] Search  [A] Show all  [N] New  [E] Edit  [Q] Quit");
     }
 
-    private async Task<bool> OpenRecordAsync(string choice, IReadOnlyList<MaintenanceRecord> records, string? shortcut = null)
+    private async Task<bool> OpenRecordAsync(string choice, IReadOnlyList<MaintenanceRecord> records, bool edit = false)
     {
         const string invalidChoice = "Choose a menu option or an ID from the list.";
         if (!int.TryParse(choice, out int id))
@@ -135,12 +126,6 @@ internal class MaintenanceMenu
             {
                 continue;
             }
-            if (item.IsDeleted)
-            {
-                Console.WriteLine("That report was deleted.");
-                return false;
-            }
-
             MaintenanceRecord? record = await api.GetAsync(id);
             if (record == null)
             {
@@ -148,7 +133,7 @@ internal class MaintenanceMenu
                 return false;
             }
 
-            return await ShowDetailsAsync(record, shortcut);
+            return await ShowDetailsAsync(record, edit);
         }
 
         Console.WriteLine(invalidChoice);
@@ -185,7 +170,7 @@ internal class MaintenanceMenu
         }
     }
 
-    private async Task<bool> ShowDetailsAsync(MaintenanceRecord record, string? shortcut)
+    private async Task<bool> ShowDetailsAsync(MaintenanceRecord record, bool edit)
     {
         Console.WriteLine();
         Console.WriteLine("=== Equipment Maintenance Log | Details ===");
@@ -195,17 +180,12 @@ internal class MaintenanceMenu
         Console.WriteLine($"Reported on: {record.ReportedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
         Console.WriteLine($"Status:      {StatusLabel(record.Status)}");
 
-        if (shortcut == "E")
+        if (edit)
         {
             await EditRecordAsync(record);
             return true;
         }
-        if (shortcut == "D")
-        {
-            return await DeleteRecordAsync(record);
-        }
-
-        Console.WriteLine("[E] Edit  [D] Delete  [B] Back");
+        Console.WriteLine("[E] Edit  [B] Back");
         while (true)
         {
             switch (Read("Choose an option: ").ToUpperInvariant())
@@ -213,16 +193,10 @@ internal class MaintenanceMenu
                 case "E":
                     await EditRecordAsync(record);
                     return true;
-                case "D":
-                    if (await DeleteRecordAsync(record))
-                    {
-                        return true;
-                    }
-                    break;
                 case "B":
                     return false;
                 default:
-                    Console.WriteLine("Choose E, D, or B.");
+                    Console.WriteLine("Choose E or B.");
                     break;
             }
         }
@@ -233,20 +207,6 @@ internal class MaintenanceMenu
         MaintenanceInput input = ReadFields(record);
         await api.UpdateAsync(record.Id, input);
         Console.WriteLine("Record updated.");
-    }
-
-    private async Task<bool> DeleteRecordAsync(MaintenanceRecord record)
-    {
-        string confirm = Read("Delete this record? [y/N]: ");
-        if (!confirm.Equals("y", StringComparison.OrdinalIgnoreCase))
-        {
-            Console.WriteLine("Deletion cancelled.");
-            return false;
-        }
-
-        await api.DeleteAsync(record.Id);
-        Console.WriteLine("Record deleted.");
-        return true;
     }
 
     private static MaintenanceInput ReadFields(MaintenanceRecord? existing)
@@ -301,18 +261,26 @@ internal class MaintenanceMenu
 
     private static MaintenanceStatus ReadStatus(MaintenanceStatus? existing)
     {
+        int lastChoice = (int)MaintenanceStatus.Resolved;
+        string prompt = "Status ([1] Open, [2] In Progress, [3] Resolved): ";
+        if (existing.HasValue)
+        {
+            lastChoice = (int)MaintenanceStatus.Deleted;
+            prompt = "Status ([1] Open, [2] In Progress, [3] Resolved, [4] Deleted): ";
+        }
+
         while (true)
         {
-            string text = Read("Status ([1] Open, [2] In Progress, [3] Resolved): ");
+            string text = Read(prompt);
             if (text.Length == 0 && existing.HasValue)
             {
                 return existing.Value;
             }
-            if (int.TryParse(text, out int value) && Enum.IsDefined((MaintenanceStatus)value))
+            if (int.TryParse(text, out int value) && value >= 1 && value <= lastChoice)
             {
                 return (MaintenanceStatus)value;
             }
-            Console.WriteLine("Choose 1, 2, or 3.");
+            Console.WriteLine($"Choose a number from 1 to {lastChoice}.");
         }
     }
 

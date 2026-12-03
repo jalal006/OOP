@@ -23,7 +23,7 @@ internal class MaintenanceApiClient
 
     public async Task<IReadOnlyList<MaintenanceRecord>> ListAsync(string? search)
     {
-        string path = $"{RecordsPath}?includeDeleted=true";
+        string path = RecordsPath;
         if (!string.IsNullOrEmpty(search))
         {
             path = $"{RecordsPath}?search={Uri.EscapeDataString(search)}";
@@ -53,12 +53,6 @@ internal class MaintenanceApiClient
     public async Task UpdateAsync(int id, MaintenanceInput input)
     {
         using var response = await httpClient.PutAsJsonAsync($"{RecordsPath}/{id}", input, JsonOptions);
-        response.EnsureSuccessStatusCode();
-    }
-
-    public async Task DeleteAsync(int id)
-    {
-        using var response = await httpClient.DeleteAsync($"{RecordsPath}/{id}");
         response.EnsureSuccessStatusCode();
     }
 }

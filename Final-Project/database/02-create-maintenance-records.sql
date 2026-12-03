@@ -21,8 +21,7 @@ BEGIN
         IssueDescription nvarchar(500) NOT NULL,
         ReportedDate date NOT NULL,
         Status tinyint NOT NULL,
-        IsDeleted bit NOT NULL CONSTRAINT DF_MaintenanceRecords_IsDeleted DEFAULT (0),
-        CONSTRAINT CK_MaintenanceRecords_Status CHECK (Status IN (1, 2, 3)),
+        CONSTRAINT CK_MaintenanceRecords_AllowedStatus CHECK (Status IN (1, 2, 3, 4)),
         CONSTRAINT CK_MaintenanceRecords_EquipmentName CHECK (LEN(TRIM(EquipmentName)) > 0),
         CONSTRAINT CK_MaintenanceRecords_IssueDescription CHECK (LEN(TRIM(IssueDescription)) > 0)
     );
@@ -35,10 +34,23 @@ BEGIN
         (N'Pneumatic Press 1', N'Replaced the worn air hose and verified pressure.', '2026-11-22', 3);
 END;
 
-IF COL_LENGTH(N'dbo.MaintenanceRecords', N'IsDeleted') IS NULL
+IF OBJECT_ID(N'dbo.CK_MaintenanceRecords_AllowedStatus', N'C') IS NULL
 BEGIN
+    IF OBJECT_ID(N'dbo.CK_MaintenanceRecords_Status', N'C') IS NOT NULL
+        ALTER TABLE dbo.MaintenanceRecords DROP CONSTRAINT CK_MaintenanceRecords_Status;
+
     ALTER TABLE dbo.MaintenanceRecords
-        ADD IsDeleted bit NOT NULL CONSTRAINT DF_MaintenanceRecords_IsDeleted DEFAULT (0);
+        ADD CONSTRAINT CK_MaintenanceRecords_AllowedStatus CHECK (Status IN (1, 2, 3, 4));
+END;
+
+IF COL_LENGTH(N'dbo.MaintenanceRecords', N'IsDeleted') IS NOT NULL
+BEGIN
+    -- Move the old flags into Status before removing the old column.
+    EXEC(N'UPDATE dbo.MaintenanceRecords SET Status = 4 WHERE IsDeleted = 1;');
+    IF OBJECT_ID(N'dbo.DF_MaintenanceRecords_IsDeleted', N'D') IS NOT NULL
+        ALTER TABLE dbo.MaintenanceRecords DROP CONSTRAINT DF_MaintenanceRecords_IsDeleted;
+
+    ALTER TABLE dbo.MaintenanceRecords DROP COLUMN IsDeleted;
 END;
 
 COMMIT TRANSACTION;

@@ -18,23 +18,10 @@ public class MaintenanceRecordsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<MaintenanceRecord>>> List(
         [FromQuery, StringLength(MaintenanceInput.EquipmentNameLimit)] string? search,
-        [FromQuery] bool includeDeleted,
         CancellationToken cancellationToken)
     {
-        var records = await repository.ListAsync(search, includeDeleted, cancellationToken);
-        var result = new List<object>();
-        foreach (MaintenanceRecord record in records)
-        {
-            if (record.IsDeleted)
-            {
-                result.Add(new { record.Id, record.IsDeleted });
-            }
-            else
-            {
-                result.Add(record);
-            }
-        }
-        return Ok(result);
+        var records = await repository.ListAsync(search, cancellationToken);
+        return Ok(records);
     }
 
     [HttpGet("{id:int}")]
@@ -51,6 +38,11 @@ public class MaintenanceRecordsController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<MaintenanceRecord>> Create(MaintenanceInput input, CancellationToken cancellationToken)
     {
+        if (input.Status == MaintenanceStatus.Deleted)
+        {
+            return BadRequest("Choose Open, In Progress, or Resolved for a new report.");
+        }
+
         MaintenanceRecord record = ToRecord(0, input);
         MaintenanceRecord savedRecord = await repository.CreateAsync(record, cancellationToken);
         return CreatedAtAction(nameof(Get), new { id = savedRecord.Id }, savedRecord);
@@ -62,17 +54,6 @@ public class MaintenanceRecordsController : ControllerBase
         MaintenanceRecord record = ToRecord(id, input);
         bool updated = await repository.UpdateAsync(record, cancellationToken);
         if (!updated)
-        {
-            return NotFound();
-        }
-        return NoContent();
-    }
-
-    [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
-    {
-        bool deleted = await repository.DeleteAsync(id, cancellationToken);
-        if (!deleted)
         {
             return NotFound();
         }
